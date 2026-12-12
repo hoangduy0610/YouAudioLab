@@ -110,9 +110,10 @@ becomes stale and does not replace the current artifact.
 **Docker Compose (recommended full stack).** `docker compose up --build` runs the
 application image (`python:3.12.14-slim` + apt FFmpeg) with Python dependencies
 installed from the frozen root `uv.lock` (`uv sync --frozen`), together with
-fixed tags `postgres:16.10` and `redis:7.4-alpine` on the ports above. See
-`docs/software/eval/ENVIRONMENT.md` for the evaluation host versus the
-reproducible Compose build. That image does not reload when you edit source.
+fixed tags `postgres:16.10` and `redis:7.4-alpine` on the ports above. The image
+installs Debian FFmpeg `7:7.1.5-0+deb13u1` from a fixed snapshot. That package
+is not the FFmpeg 7.1.1 essentials build used on the Windows pilot host. See
+`docs/software/eval/ENVIRONMENT.md`. The image does not reload when you edit source.
 
 **Native development.** Install Python 3.12–3.14 and FFmpeg on `PATH`. Use Docker
 only for the bundled Postgres and Redis (or point `DATABASE_URL` / Redis URLs at
@@ -309,8 +310,14 @@ System ASR and system AI are a separate allowlist (`ASR_ADMIN_USER_IDS`,
 
 **Import a video and cut segments.** Paste a YouTube URL. Metadata is fetched
 in the background. On the source, create segments with start and end times.
-Queue extract audio. When a verified artifact exists, generate a transcript;
-apply it to the canonical text only if you accept it.
+Queue extract audio. Publish accepts a WAV only when its header is 16-bit PCM
+at the project's sample rate and channel count, the data chunk is at least as
+long as that header, and the duration is at least
+`T − max(0.25 s, 0.10 × T)`. When a verified artifact exists, generate a
+transcript and apply it to the canonical text only if you accept it. Changing
+the start or end time clears that accepted transcript, withdraws active labels,
+and removes gold labels. Confirm the transcript and labels again before the
+next export treats them as current for the new bounds.
 
 **Assign and label.** The work queue sends segments to people. In the workspace,
 assign a label. With blind mode on, an annotator cannot open everyone else’s
@@ -322,9 +329,14 @@ buckets and one row per video (annotated, gold, overlap, ready, and the
 by-source split). On a segment, the owner saves gold labels or adopts the
 majority. Annotators never see gold.
 
-**Export.** Pick a format, a supervision policy, and a split. Research JSON
-keeps every episode. Training formats use `supervised_labels`. Prefer
-`by_source` so one video stays in a single fold.
+**Export.** Pick a format, a supervision policy, and a split. Each segment row
+carries `definition_revision` and, when audio is current, the artifact SHA-256
+checksum and byte size. ZIP export recomputes that checksum and refuses the
+package if the stored bytes are missing or differ. Research JSON keeps every
+annotation episode, including rows withdrawn after a boundary edit
+(`removed_at` set). Training formats use active `supervised_labels` only, so
+withdrawn labels are not the current label set. Prefer `by_source` so one
+video stays in a single fold.
 
 ## Export formats
 
@@ -457,7 +469,7 @@ development and test.
 | GET, POST | `/api/v1/projects/<id>/sources` | Import a YouTube URL | Member / owner |
 | POST | `.../sources/<id>/refresh-metadata` | Queue metadata | Owner |
 | GET, POST | `.../sources/<id>/segments` | List or create cuts | Member / owner |
-| GET, PATCH, DELETE | `/api/v1/segments/<id>` | Read, revise bounds or transcript, soft-delete | Member / owner |
+| GET, PATCH, DELETE | `/api/v1/segments/<id>` | Read, revise bounds or transcript, soft-delete. A bounds change clears the accepted transcript, withdraws active labels, and deletes gold labels. | Member / owner |
 
 ### Annotation, agreement inputs, export
 
@@ -521,9 +533,11 @@ Further notes: [architecture](docs/architecture.md),
 - `content_hash` fingerprints a concrete DB snapshot (entity IDs and row
   timestamps included), not a UUID-free semantic dataset identity.
 - Publish stores a checksum only when that checksum and the file size match
-  the stored bytes, and only when a WAV artifact is readable and not far
-  shorter than the job cut. Dataset export recomputes the checksum and
-  refuses the package if those bytes have changed. A checksum does not stop
+  the stored bytes, and only when the WAV is 16-bit PCM at the job's sample
+  rate and channel count, the data chunk is not shorter than the header, and
+  the duration is not far shorter than the job cut (`AUDIO_FORMAT_MISMATCH`,
+  `AUDIO_INCOMPLETE`). Dataset export recomputes the checksum and refuses the
+  package if those bytes have changed or are missing. A checksum does not stop
   a later overwrite of the file on disk; the next export rejects the changed
   file.
 - In-transcript labels are character spans on the accepted transcript (a word

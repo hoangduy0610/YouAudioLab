@@ -18,7 +18,7 @@ from apps.core.errors import (
     ValidationError,
 )
 from apps.core.storage import StoragePort
-from apps.processing.media import audio_incomplete_reason, pcm_wav_bytes
+from apps.processing.media import pcm_wav_bytes, wav_publish_decision
 from apps.processing.models import ProcessingArtifact, ProcessingJob
 from apps.workspace.models import AudioSegment, ProjectSettings, VideoSource
 from apps.workspace.services.membership import MembershipService
@@ -591,28 +591,42 @@ class JobService:
             snap = job.config_snapshot or {}
             output_format = str(snap.get("output_format", "WAV"))
             expected_duration = max(float(job.end_seconds) - float(job.start_seconds), 0.0)
-            incomplete = audio_incomplete_reason(
+            expected_rate = int(snap.get("sample_rate_hz", 16000))
+            expected_channels = int(snap.get("channels", 1))
+            incomplete, header_rate, header_channels = wav_publish_decision(
                 data,
                 expected_duration_seconds=expected_duration,
                 output_format=output_format,
+                expected_sample_rate_hz=expected_rate,
+                expected_channels=expected_channels,
             )
             if incomplete is not None:
+                if incomplete == "AUDIO_FORMAT_MISMATCH":
+                    message = (
+                        "stored WAV sample rate, channel count, or sample width "
+                        f"does not match the job ({expected_rate} Hz, "
+                        f"{expected_channels} ch, 16-bit PCM)"
+                    )
+                else:
+                    message = (
+                        "stored audio is empty, unreadable, truncated, or shorter "
+                        f"than the job cut ({expected_duration:.3f}s)"
+                    )
                 return self._fail_publish(
                     segment,
                     job,
                     now,
                     error_code=incomplete,
-                    error_message=(
-                        "stored audio is empty, unreadable, or shorter than the "
-                        f"job cut ({expected_duration:.3f}s)"
-                    ),
+                    error_message=message,
                 )
             artifact = ProcessingArtifact.objects.create(
                 job=job,
                 storage_key=storage_key,
                 format=output_format,
-                sample_rate_hz=int(snap.get("sample_rate_hz", 16000)),
-                channels=int(snap.get("channels", 1)),
+                sample_rate_hz=int(header_rate if header_rate is not None else expected_rate),
+                channels=int(
+                    header_channels if header_channels is not None else expected_channels
+                ),
                 file_size_bytes=actual_size,
                 checksum=digest,
                 verified=True,

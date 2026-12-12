@@ -43,8 +43,8 @@ def test_asr_complete_stale_after_bound_edit(segment, user):
     assert AsrRun.objects.filter(processing_job_id=asr_job.id).count() == 0
     segment.refresh_from_db()
     assert segment.current_asr_run_id is None
-    # Bound-edit clearing must not leave an ASR run; fixture transcript stays untouched.
-    assert segment.transcript == "hello"
+    # A bound edit withdraws the accepted transcript; it described the old audio.
+    assert segment.transcript == ""
 
 
 @requires_postgres
