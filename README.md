@@ -12,7 +12,7 @@ a snapshot that keeps the same video out of both train and test.
 The design target is an auditable corpus object: known source bytes and
 metadata, known cuts, revision-checked artifacts, known annotators, and a
 source-video split. The pilot evaluation uses a **Vietnamese** dialogue sample.
-Version 0.1.1 does **not** extract visual features or ship a self-contained
+Version 0.1.2 does **not** extract visual features or ship a self-contained
 video dataset; retained video IDs, descriptions, and source-relative timestamps
 support later audiovisual / multimodal enrichment where the original video can
 lawfully be accessed.
@@ -568,13 +568,16 @@ Further notes: [architecture](docs/architecture.md),
 
 Source repository: [https://github.com/ndung768/YouAudioLab](https://github.com/ndung768/YouAudioLab)
 
-Release:
+Release (current):
+[v0.1.2](https://github.com/ndung768/YouAudioLab/releases/tag/v0.1.2)
+
+Prior review archive:
 [v0.1.1](https://github.com/ndung768/YouAudioLab/releases/tag/v0.1.1)
 
 Initial-submission archive:
 [v0.1.0](https://github.com/ndung768/YouAudioLab/releases/tag/v0.1.0)
 
-Archival DOI:
+Archival DOI (v0.1.0 deposit; replace with a new Zenodo version after depositing v0.1.2):
 [https://doi.org/10.5281/zenodo.23752831](https://doi.org/10.5281/zenodo.23752831)
 
 The software is licensed under the Apache License 2.0. See [`LICENSE`](LICENSE).
