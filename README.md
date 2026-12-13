@@ -176,7 +176,7 @@ Figures and the evaluation protocol live under
 
 ## Illustrative evaluation
 
-Version 0.1.2 reports **three** checks that share one pilot sample but use
+Version 0.1.1 reports **three** checks that share one pilot sample but use
 different procedures and (where noted) different models. Logs and the
 environment record are under [docs/software/eval/](docs/software/eval/). Confirm
 the figures there before quoting them; this section is a summary.
@@ -202,9 +202,7 @@ Live YouTube retrieval, queue waiting, and human review sit outside the sum.
 Host pins for that run: Windows 11, YouAudioLab 0.1.0 (pilot build), Python
 3.12.14, FFmpeg 7.1.1
 ([docs/software/eval/ENVIRONMENT.md](docs/software/eval/ENVIRONMENT.md)).
-The current distribution is **0.1.2**. Offline regression on this tag also
-covers WAV sample-rate/channel mismatch, truncated PCM rejection, and
-withdrawal of accepted transcripts and labels after a bound edit.
+The current distribution is **0.1.1**.
 
 Each row names where that figure was measured. Timing, checksum, and the
 FFmpeg repeat use the 60 clips. Stale publication, blind labelling, the
