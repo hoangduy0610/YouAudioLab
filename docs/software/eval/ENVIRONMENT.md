@@ -101,5 +101,6 @@ uv run pytest tests/test_e2e_live_youtube.py tests/test_live_worker_scenarios.py
 
 The GitHub release tag archives source, Compose/Dockerfile pins, `uv.lock`,
 `docs/software/eval/` scripts, CSV logs, redistributable fixtures, and the
-tracked `tests/` suite. Archival Zenodo deposit:
-https://doi.org/10.5281/zenodo.23752831
+tracked `tests/` suite. Archival Zenodo deposit for **v0.1.2**:
+https://doi.org/10.5281/zenodo.25168590  
+Initial-submission deposit (**v0.1.0**): https://doi.org/10.5281/zenodo.23752831

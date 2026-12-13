@@ -577,7 +577,10 @@ Prior review archive:
 Initial-submission archive:
 [v0.1.0](https://github.com/ndung768/YouAudioLab/releases/tag/v0.1.0)
 
-Archival DOI (v0.1.0 deposit; replace with a new Zenodo version after depositing v0.1.2):
+Archival DOI (v0.1.2):
+[https://doi.org/10.5281/zenodo.25168590](https://doi.org/10.5281/zenodo.25168590)
+
+Initial-submission Zenodo deposit (v0.1.0):
 [https://doi.org/10.5281/zenodo.23752831](https://doi.org/10.5281/zenodo.23752831)
 
 The software is licensed under the Apache License 2.0. See [`LICENSE`](LICENSE).
