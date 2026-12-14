@@ -20,6 +20,7 @@ from apps.workspace.models import (
     AnnotationAssignment,
     AudioSegment,
     SegmentAnnotation,
+    SegmentGoldLabel,
     VideoSource,
 )
 from apps.workspace.services.membership import MembershipService
@@ -445,6 +446,13 @@ class SegmentService:
                 segment.audio_reviewed_by = None
                 segment.processing_status = AudioSegment.ProcessingStatus.PENDING
                 self._request_cancel_active_jobs(segment.id)
+                # The accepted transcript and labels described the previous
+                # audio. Withdraw them so export cannot ship them as current
+                # for the new bounds. The caller may still set a new transcript
+                # in this same request; that text is an explicit reconfirmation.
+                self._withdraw_accepted_labels(segment.id, actor_user_id)
+                if transcript is ...:
+                    segment.transcript = ""
 
             transcript_changed = False
             if transcript is not ...:
@@ -458,6 +466,19 @@ class SegmentService:
 
                 TranscriptSpanService().mark_stale(segment.id)
             return segment
+
+    def _withdraw_accepted_labels(self, segment_id: uuid.UUID, actor_user_id: uuid.UUID) -> None:
+        """Soft-remove active labels and drop gold for a new segment definition.
+
+        Annotation rows stay as history with ``removed_at`` set. Gold has no
+        history table, so those rows are deleted and must be adjudicated again.
+        """
+        now = datetime.now(timezone.utc)
+        SegmentAnnotation.objects.filter(
+            segment_id=segment_id,
+            removed_at__isnull=True,
+        ).update(removed_at=now, removed_by_id=actor_user_id)
+        SegmentGoldLabel.objects.filter(segment_id=segment_id).delete()
 
     def mark_audio_reviewed(
         self,

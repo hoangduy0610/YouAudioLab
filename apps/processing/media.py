@@ -385,12 +385,69 @@ def pcm_wav_bytes(
 
 def wav_duration_seconds(data: bytes) -> float:
     """Return PCM WAV duration in seconds, or raise wave.Error if unreadable."""
-    with wave.open(io.BytesIO(data), "rb") as handle:
-        rate = handle.getframerate()
-        frames = handle.getnframes()
+    rate, _channels, _width, duration, _truncated = _wav_pcm_facts(data)
     if rate <= 0:
         raise wave.Error("invalid sample rate")
-    return frames / float(rate)
+    return duration
+
+
+def _wav_pcm_facts(data: bytes) -> tuple[int, int, int, float, bool]:
+    """Return rate, channels, sample width, duration from bytes on hand, and truncation.
+
+    Duration uses the PCM frames that can actually be read. A header that claims
+    more frames than the data chunk contains is truncated, so a short file cannot
+    pass by advertising a longer nframes value.
+    """
+    with wave.open(io.BytesIO(data), "rb") as handle:
+        rate = int(handle.getframerate())
+        channels = int(handle.getnchannels())
+        width = int(handle.getsampwidth())
+        declared = int(handle.getnframes())
+        payload = handle.readframes(declared if declared > 0 else 0)
+    if rate <= 0 or channels <= 0 or width <= 0:
+        raise wave.Error("invalid wav layout")
+    frame_bytes = channels * width
+    actual = len(payload) // frame_bytes
+    truncated = declared > 0 and actual < declared
+    frames = actual if truncated or declared <= 0 else declared
+    return rate, channels, width, frames / float(rate), truncated
+
+
+def wav_publish_decision(
+    data: bytes,
+    *,
+    expected_duration_seconds: float,
+    output_format: str = "WAV",
+    expected_sample_rate_hz: int | None = None,
+    expected_channels: int | None = None,
+) -> tuple[str | None, int | None, int | None]:
+    """Return ``(error_code, sample_rate_hz, channels)``.
+
+    ``error_code`` is None when the bytes may be published. For an accepted WAV the
+    rate and channel count are the values read from the header, not the job snapshot.
+    Non-WAV output is not header-checked here.
+    """
+    if not data:
+        return "AUDIO_INCOMPLETE", None, None
+    if str(output_format or "WAV").upper() != "WAV":
+        return None, None, None
+    try:
+        rate, channels, width, actual, truncated = _wav_pcm_facts(data)
+    except (wave.Error, EOFError, struct.error, ValueError):
+        return "AUDIO_INCOMPLETE", None, None
+    if expected_sample_rate_hz is not None or expected_channels is not None:
+        rate_ok = expected_sample_rate_hz is None or rate == int(expected_sample_rate_hz)
+        channel_ok = expected_channels is None or channels == int(expected_channels)
+        if not rate_ok or not channel_ok or width != 2:
+            return "AUDIO_FORMAT_MISMATCH", rate, channels
+    if truncated or actual <= 0:
+        return "AUDIO_INCOMPLETE", rate, channels
+    expected = max(float(expected_duration_seconds), 0.0)
+    # Allow 250ms or 10% shortfall, whichever is larger.
+    slack = max(0.25, 0.10 * expected)
+    if actual + 1e-6 < expected - slack:
+        return "AUDIO_INCOMPLETE", rate, channels
+    return None, rate, channels
 
 
 def audio_incomplete_reason(
@@ -398,25 +455,21 @@ def audio_incomplete_reason(
     *,
     expected_duration_seconds: float,
     output_format: str = "WAV",
+    expected_sample_rate_hz: int | None = None,
+    expected_channels: int | None = None,
 ) -> str | None:
-    """Return a machine code when published audio is empty, unreadable, or too short.
+    """Return a machine code when published audio must be rejected.
 
-    Completeness is checked against the job's cut length with a small tolerance for
-    encoder boundary rounding. Non-WAV formats are not duration-checked here.
+    Completeness uses the readable PCM duration, not a header frame count that
+    over-states a truncated file. When a sample rate or channel count is supplied,
+    the WAV header must match it and the sample width must be 16-bit PCM.
+    Non-WAV formats are not checked here.
     """
-    if not data:
-        return "AUDIO_INCOMPLETE"
-    if str(output_format or "WAV").upper() != "WAV":
-        return None
-    try:
-        actual = wav_duration_seconds(data)
-    except (wave.Error, EOFError, struct.error, ValueError):
-        return "AUDIO_INCOMPLETE"
-    if actual <= 0:
-        return "AUDIO_INCOMPLETE"
-    expected = max(float(expected_duration_seconds), 0.0)
-    # Allow 250ms or 10% shortfall, whichever is larger.
-    slack = max(0.25, 0.10 * expected)
-    if actual + 1e-6 < expected - slack:
-        return "AUDIO_INCOMPLETE"
-    return None
+    code, _rate, _channels = wav_publish_decision(
+        data,
+        expected_duration_seconds=expected_duration_seconds,
+        output_format=output_format,
+        expected_sample_rate_hz=expected_sample_rate_hz,
+        expected_channels=expected_channels,
+    )
+    return code

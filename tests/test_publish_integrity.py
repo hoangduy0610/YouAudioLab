@@ -137,6 +137,75 @@ def test_publish_rejects_audio_shorter_than_job_cut(segment, user):
 
 @requires_postgres
 @pytest.mark.django_db
+def test_publish_rejects_wav_with_wrong_sample_rate_or_channels(segment, user):
+    jobs, job, storage_key = _running_job(segment, user)
+    expected = float(job.end_seconds) - float(job.start_seconds)
+    payload = pcm_wav_bytes(duration_seconds=expected, sample_rate_hz=8000, channels=1)
+    jobs.storage.put(storage_key, payload)
+    published = jobs.publish(
+        job.id,
+        storage_key=storage_key,
+        file_size_bytes=len(payload),
+        checksum=hashlib.sha256(payload).hexdigest(),
+    )
+    assert published.status == ProcessingJob.Status.FAILED
+    assert published.error_code == "AUDIO_FORMAT_MISMATCH"
+    assert ProcessingArtifact.objects.filter(job_id=job.id).count() == 0
+
+    jobs, job, storage_key = _running_job(segment, user)
+    payload = pcm_wav_bytes(duration_seconds=expected, sample_rate_hz=16000, channels=2)
+    jobs.storage.put(storage_key, payload)
+    published = jobs.publish(
+        job.id,
+        storage_key=storage_key,
+        file_size_bytes=len(payload),
+        checksum=hashlib.sha256(payload).hexdigest(),
+    )
+    assert published.status == ProcessingJob.Status.FAILED
+    assert published.error_code == "AUDIO_FORMAT_MISMATCH"
+    assert ProcessingArtifact.objects.filter(job_id=job.id).count() == 0
+
+
+@requires_postgres
+@pytest.mark.django_db
+def test_publish_rejects_wav_truncated_after_its_header(segment, user):
+    jobs, job, storage_key = _running_job(segment, user)
+    expected = float(job.end_seconds) - float(job.start_seconds)
+    payload = pcm_wav_bytes(duration_seconds=expected)
+    chopped = payload[:-800]
+    jobs.storage.put(storage_key, chopped)
+    published = jobs.publish(
+        job.id,
+        storage_key=storage_key,
+        file_size_bytes=len(chopped),
+        checksum=hashlib.sha256(chopped).hexdigest(),
+    )
+    assert published.status == ProcessingJob.Status.FAILED
+    assert published.error_code == "AUDIO_INCOMPLETE"
+    assert ProcessingArtifact.objects.filter(job_id=job.id).count() == 0
+
+
+@requires_postgres
+@pytest.mark.django_db
+def test_publish_records_sample_rate_and_channels_from_wav_header(segment, user):
+    jobs, job, storage_key = _running_job(segment, user)
+    expected = float(job.end_seconds) - float(job.start_seconds)
+    payload = pcm_wav_bytes(duration_seconds=expected, sample_rate_hz=16000, channels=1)
+    jobs.storage.put(storage_key, payload)
+    published = jobs.publish(
+        job.id,
+        storage_key=storage_key,
+        file_size_bytes=len(payload),
+        checksum=hashlib.sha256(payload).hexdigest(),
+    )
+    assert published.status == ProcessingJob.Status.SUCCEEDED
+    assert published.artifact.sample_rate_hz == 16000
+    assert published.artifact.channels == 1
+    assert published.artifact.verified is True
+
+
+@requires_postgres
+@pytest.mark.django_db
 def test_export_rejects_audio_changed_after_publish(project, user, segment):
     jobs, job, storage_key = _running_job(segment, user)
     payload = wav_for_segment(segment)

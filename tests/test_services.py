@@ -7,6 +7,8 @@ from apps.core.storage import get_storage
 from apps.processing.services.job import JobService
 from apps.workspace.services import (
     AnnotationService,
+    ExportService,
+    GoldService,
     LabelService,
     MembershipService,
     ProjectService,
@@ -77,6 +79,59 @@ def test_transcript_only_does_not_bump_revision(segment, user):
         end_seconds=3.0,
     )
     assert bumped.definition_revision == 2
+    assert bumped.transcript == ""
+
+
+@requires_postgres
+@pytest.mark.django_db
+def test_bound_edit_withdraws_labels_and_keeps_them_out_of_export(project, user, segment):
+    label = LabelService().create(
+        project_id=project.id, name="Speech", actor_user_id=user.id
+    )
+    annotation = AnnotationService().assign(
+        segment_id=segment.id, label_id=label.id, actor_user_id=user.id
+    )
+    GoldService().set_labels(
+        segment_id=segment.id, label_ids=[label.id], actor_user_id=user.id
+    )
+    updated = SegmentService().update(
+        segment.id,
+        actor_user_id=user.id,
+        expected_definition_revision=segment.definition_revision,
+        start_seconds=1.5,
+        end_seconds=4.0,
+    )
+    annotation.refresh_from_db()
+    assert updated.transcript == ""
+    assert annotation.removed_at is not None
+    assert GoldService().list_for_segment(segment.id) == []
+
+    snap = ExportService().build_snapshot(project.id, actor_user_id=user.id)
+    row = next(item for item in snap["segments"] if item["segment_id"] == str(segment.id))
+    assert row["definition_revision"] == updated.definition_revision
+    assert row["transcript"] == ""
+    assert row["gold_labels"] == []
+    assert row["supervised_labels"] == []
+    assert [item for item in row["annotations"] if item["removed_at"] is None] == []
+
+    restored = SegmentService().update(
+        segment.id,
+        actor_user_id=user.id,
+        expected_definition_revision=updated.definition_revision,
+        transcript="confirmed again",
+    )
+    AnnotationService().assign(
+        segment_id=segment.id, label_id=label.id, actor_user_id=user.id
+    )
+    GoldService().set_labels(
+        segment_id=segment.id, label_ids=[label.id], actor_user_id=user.id
+    )
+    snap = ExportService().build_snapshot(project.id, actor_user_id=user.id)
+    row = next(item for item in snap["segments"] if item["segment_id"] == str(segment.id))
+    assert restored.definition_revision == updated.definition_revision
+    assert row["transcript"] == "confirmed again"
+    assert row["gold_labels"] == ["Speech"]
+    assert row["supervised_labels"] == ["Speech"]
 
 
 @requires_postgres

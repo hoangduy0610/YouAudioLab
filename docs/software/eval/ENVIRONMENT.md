@@ -50,8 +50,8 @@ The Docker image:
 - writes the apt FFmpeg build banner into `/app/FFMPEG_BUILD.txt` (and
   `/opt/youaudiolab/ffmpeg-version.txt`) as a record of the installed build.
 
-That FFmpeg version is **not** the Windows 7.1.1 essentials build used for the
-timed pilot. Cross-environment bitwise identity of WAV bytes is not claimed.
+The FFmpeg inside the image is **7.1.5** (Debian trixie build `7:7.1.5-0+deb13u1`). It is
+**not** the Windows 7.1.1 essentials build used for the timed pilot. Cross-environment bitwise identity of WAV bytes is not claimed.
 
 After `docker compose build`, record digests when depositing a release:
 
@@ -101,5 +101,6 @@ uv run pytest tests/test_e2e_live_youtube.py tests/test_live_worker_scenarios.py
 
 The GitHub release tag archives source, Compose/Dockerfile pins, `uv.lock`,
 `docs/software/eval/` scripts, CSV logs, redistributable fixtures, and the
-tracked `tests/` suite. Archival Zenodo deposit:
-https://doi.org/10.5281/zenodo.23752831
+tracked `tests/` suite. Archival Zenodo deposit for **v0.1.2**:
+https://doi.org/10.5281/zenodo.25168590  
+Initial-submission deposit (**v0.1.0**): https://doi.org/10.5281/zenodo.23752831
