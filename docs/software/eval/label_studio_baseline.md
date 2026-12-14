@@ -1,7 +1,7 @@
 # Label Studio preparation baseline (exploratory)
 
 This file records the single-operator preparation comparison summarised in the
-README and in SoftwareX §4.1. It is a **configuration-specific exploratory
+README and in Section 3.3. It is a **configuration-specific exploratory
 observation**, not a general benchmark across Label Studio deployments.
 
 ## Scope
@@ -57,9 +57,11 @@ The experiment was conducted using 1 pass per workflow. Reported preparation tim
 
 Total elapsed processing time and equivalent-automation configurations were not evaluated. Therefore, the comparison illustrates differences in manual intervention under the tested configurations rather than end-to-end processing performance.
 
-## Reported exploratory figures (single operator)
+## Historical exploratory figures (single operator)
 
-These figures match the README summary. Re-runs must replace them from the CSV sheets above.
+The following historical observations are retained for record-keeping only and
+have been withdrawn from the evidence base of the manuscript. They must not be
+used to support numerical efficiency claims or interpreted as a benchmark.
 
 | Stage | Label Studio-based path | YouAudioLab |
 | --- | --- | --- |
@@ -67,6 +69,8 @@ These figures match the README summary. Re-runs must replace them from the CSV s
 | Human review (60 segments) | 55 min 02 s | 53 min 18 s |
 
 Interpretation: reduced **manual handoffs** at preparation, not faster codecs or shorter end-to-end execution.
+
+**The revised manuscript retains this comparison as a qualitative assessment of workflow integration and manual handoffs. Historical operator-time observations are not used as evidence for numerical efficiency claims.**
 
 ## Checklist before citing numbers in a revision
 

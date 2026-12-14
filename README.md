@@ -262,29 +262,25 @@ folder).
 
 ### Comparative workflow vs Label Studio
 
-A single-operator stopwatch comparison used the same 19 videos and 60
-pre-defined segment bounds. Source selection and start/end times were given in
-advance so the timed gap is **active preparation handoffs**, not content
-selection. Figures describe these two workflows only—not a general usability
-or performance benchmark across all Label Studio setups. The reproducible
-baseline record (commands, import method, labeling config, prediction backend,
-timing sheets) is in
+A workflow comparison used the same 19 videos and 60 pre-defined segment
+bounds. Source selection and start/end times were given in advance. This
+describes these two setups only—not a general usability or performance
+benchmark across all Label Studio setups. The reproducible baseline record
+(commands, import method, labeling config, and prediction backend) is in
 [docs/software/eval/label_studio_baseline.md](docs/software/eval/label_studio_baseline.md).
 
 | Stage | Label Studio-based workflow (evaluated) | YouAudioLab |
 |---|---|---|
-| Active source / audio preparation | External yt-dlp/FFmpeg + UI import; ~**180 s** / video | Integrated URL registration; ~**15 s** / video |
-| Segment bounds | Manual; comparable effort | Integrated; comparable effort |
+| Active source / audio preparation | External yt-dlp/FFmpeg + UI import | Integrated URL registration |
+| Segment bounds | Set manually | Set in the integrated workflow |
 | Extract + annotation-task creation | External cut / import | Automatic after bounds |
 | ASR / LLM suggestions | Custom ML backend (record in baseline file) | Integrated ASR / LLM |
-| Human review (60 segments) | 55 min 02 s | 53 min 18 s (Δ 104 s) |
+| Human review | Performed in Label Studio | Performed in YouAudioLab |
 
-The main efficiency difference was preparation and handoff (~91.7% less active
-operator time at that stage). This reflects reduced user interaction, not
-faster media processing or shorter end-to-end execution. Review time was
-similar. Equivalent provenance can be built beside Label Studio; YouAudioLab
-keeps source metadata, segment revisions, processing records, and SHA-256
-checks in the processing path itself.
+The workflows differ in how source preparation, segment extraction, and task
+creation are handled. Equivalent provenance can be built beside Label Studio;
+YouAudioLab keeps source metadata, segment revisions, processing records, and
+SHA-256 checks in the processing path itself.
 
 ## Building a corpus
 
